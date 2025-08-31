@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hangman Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 30px;
+        }
+
+        #letters button {
+            margin: 5px;
+            width: 35px;
+            height: 35px;
+            font-size: 16px;
+        }
+
+        #answer {
+            font-size: 24px;
+            letter-spacing: 5px;
+            margin: 20px;
+        }
+
+        #lives {
+            font-size: 20px;
+            margin-top: 20px;
+        }
+
+        #hangmanCanvas {
+            border: 2px solid #333;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Hangman Game</h1>
+    <canvas id="hangmanCanvas" width="200" height="250"></canvas>
+    <div id="question"></div>
+    <div id="answer"></div>
+    <div id="letters"></div>
+    <div id="lives"></div>
+    <div id="message" style="font-size: 24px; color: green; margin-top: 20px; min-height: 30px;"></div>
+    <button id="resetButton" style="display: none; margin-top: 20px; font-size: 18px; padding: 10px 20px;">Play
+        Again</button>
+
+    <script>
+        const questionEl = document.getElementById("question");
+        const answerEl = document.getElementById("answer");
+        const lettersEl = document.getElementById("letters");
+        const livesEl = document.getElementById("lives");
+        const messageEl = document.getElementById("message");
+        const resetButton = document.getElementById("resetButton");
+        const canvas = document.getElementById("hangmanCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let answer = "";
+        let displayAnswer = [];
+        let lives = 6; // Increased for more drawing stages
+
+        // Local game data to replace the non-working API
+        const gameData = [
+            { Question: "A yellow fruit that monkeys love", Answer: "Banana" },
+            { Question: "The planet we live on", Answer: "Earth" },
+            { Question: "The color of the sky on a clear day", Answer: "Blue" },
+            { Question: "A popular search engine", Answer: "Google" },
+            { Question: "The capital of France", Answer: "Paris" },
+            { Question: "A small, domesticated carnivorous mammal", Answer: "Cat" },
+            { Question: "What you use to write on a blackboard", Answer: "Chalk" },
+            { Question: "A tool for hitting nails", Answer: "Hammer" },
+            { Question: "The star at the center of our solar system", Answer: "Sun" }
+        ];
+
+        // Generate A-Z buttons
+        function generateLetters() {
+            lettersEl.innerHTML = "";
+            resetButton.style.display = "none";
+            for (let i = 65; i <= 90; i++) {
+                let letter = String.fromCharCode(i);
+                let btn = document.createElement("button");
+                btn.textContent = letter;
+                btn.addEventListener("click", () => handleGuess(letter, btn));
+                lettersEl.appendChild(btn);
+            }
+        }
+
+        // Handle Letter Guess
+        function handleGuess(letter, btn) {
+            btn.disabled = true;
+            let correct = false;
+            for (let i = 0; i < answer.length; i++) {
+                if (answer[i].toUpperCase() === letter) {
+                    displayAnswer[i] = answer[i]; // Preserve original casing
+                    correct = true;
+                }
+            }
+            if (!correct) {
+                lives--;
+                livesEl.textContent = "Lives: " + lives;
+                drawHangman();
+                if (lives === 0) {
+                    messageEl.textContent = "Game Over! The answer was: " + answer;
+                    disableAllLetters();
+                }
+            }
+            updateDisplay();
+            checkWin();
+        }
+
+        // Update answer display
+        function updateDisplay() {
+            answerEl.textContent = displayAnswer.join(" ");
+        }
+
+        // Check for win
+        function checkWin() {
+            if (!displayAnswer.includes("_")) {
+                messageEl.textContent = "Congratulations! You won!";
+                disableAllLetters();
+            }
+        }
+
+        // Disable all letters
+        function disableAllLetters() {
+            const buttons = document.querySelectorAll("#letters button");
+            buttons.forEach(btn => btn.disabled = true);
+            resetButton.style.display = "block";
+        }
+
+        // Draw the initial gallows
+        function drawGallows() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#333";
+            ctx.lineWidth = 4;
+
+            // Draw base
+            ctx.beginPath();
+            ctx.moveTo(20, 230);
+            ctx.lineTo(180, 230);
+            // Draw vertical post
+            ctx.moveTo(50, 230);
+            ctx.lineTo(50, 20);
+            // Draw horizontal beam
+            ctx.lineTo(150, 20);
+            // Draw rope
+            ctx.lineTo(150, 50);
+            ctx.stroke();
+        }
+
+        // Draw parts of the hangman based on remaining lives
+        function drawHangman() {
+            ctx.beginPath();
+            switch (lives) {
+                case 5: // Head
+                    ctx.arc(150, 70, 20, 0, Math.PI * 2);
+                    break;
+                case 4: // Body
+                    ctx.moveTo(150, 90);
+                    ctx.lineTo(150, 150);
+                    break;
+                case 3: // Left Arm
+                    ctx.moveTo(150, 110);
+                    ctx.lineTo(120, 130);
+                    break;
+                case 2: // Right Arm
+                    ctx.moveTo(150, 110);
+                    ctx.lineTo(180, 130);
+                    break;
+                case 1: // Left Leg
+                    ctx.moveTo(150, 150);
+                    ctx.lineTo(120, 180);
+                    break;
+                case 0: // Right Leg
+                    ctx.moveTo(150, 150);
+                    ctx.lineTo(180, 180);
+                    break;
+            }
+            ctx.stroke();
+        }
+
+        // Fetch questions and initialize game
+        function initGame() {
+            const randomIndex = Math.floor(Math.random() * gameData.length);
+            const questionData = gameData[randomIndex];
+
+            // Reset game state
+            lives = 6;
+            messageEl.textContent = "";
+            messageEl.style.color = "green"; // Reset color in case of previous error
+
+            questionEl.textContent = questionData.Question;
+            answer = questionData.Answer;
+            // Reveal non-alphabetic characters from the start
+            displayAnswer = answer.split("").map(char => /[a-zA-Z]/.test(char) ? "_" : char);
+
+            livesEl.textContent = "Lives: " + lives;
+            updateDisplay();
+            drawGallows();
+            generateLetters();
+        }
+        resetButton.addEventListener("click", initGame);
+        initGame();
+    </script>
+
+</body>
+
+</html>
